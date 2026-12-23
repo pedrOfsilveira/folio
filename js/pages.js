@@ -1,6 +1,8 @@
 // The pages' images: rendered by pdf.js finer than the screen shows them (finer still when zoomed in), put on the leaves,
 // a few spreads kept either side of your place. A scan whose pages take long to unpack gets a second worker, the pages
 // ahead are got ready while you read, and what is done is kept (pagestore.js). Mixed into Reader (reader.js).
+import { noteTexture } from './sticky.js';
+import { clearInk } from './bookmats.js';
 import { canvasTexture } from './textures.js';
 import { clamp } from './anim.js';
 import { canvasToBlob, innerMargin, innerOf, marginTone, openPdf, renderPageToCanvas, renderQueue, TONE_V, toneOf } from './pdfdoc.js';
@@ -18,6 +20,7 @@ export class Pages {
     const pic = (n) => (n ? this.pageTexture(n) : this.blankPaper);
     const ink = (n) => (n ? this.ink.texture(n) : null);
     leaf.setPages(pic(front), pic(back), ink(front), ink(back));
+    leaf.u.notesMap.value = noteTexture(leaf, this.notePreview || this.meta.stickies, front, back, this.ink.aspect) || clearInk;
     this.ageLeaf(leaf);
   }
 

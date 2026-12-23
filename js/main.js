@@ -970,7 +970,7 @@ class App {
   async takeFolder(files, pathOf) {
     let groups = folderShelves(files, pathOf);
     if (!groups.length) {
-      this.ui.toast('No PDFs in that folder', 2600);
+      this.ui.toast('No supported books in that folder', 2600);
       return;
     }
     // without folder paths (an older iPad) the files still make one new shelf; loose files dropped beside
@@ -1008,7 +1008,7 @@ class App {
         const res = await importFiles(
           g.files,
           this.metas,
-          (i, n, fname) => this.ui.toast(fname, 60000, (done + i + 0.5) / total),
+          (i, n, fname, fraction) => this.ui.toast(fname, 60000, (done + i + fraction) / total),
           {
             shelf: s.id,
             shelfName: s.name,
@@ -1122,10 +1122,11 @@ class App {
     const res = await importFiles(
       files,
       this.metas,
-      (i, n, name) => this.ui.toast(name, 60000, (i + 0.5) / n),
+      (i, n, name, fraction) => this.ui.toast(name, 60000, (i + fraction) / n),
       { shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
     );
-    this.importDone({ added: res.added.length, skipped: res.skipped.length, failed: res.failed }, 2200);
+    this.importDone({ added: res.added.length, skipped: res.skipped.length - res.attached,
+      said: res.attached ? [`${res.attached} original attached`] : [], failed: res.failed }, 2200);
     if (res.added.length && !this.reader.isOpen) {
       this.metas = await store.listBooks();
       await this.loadLibrary(res.added[res.added.length - 1].id);

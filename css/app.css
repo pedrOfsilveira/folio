@@ -1668,3 +1668,29 @@ body[data-mode='reading'] #empty {
     animation-duration: 0.01s !important;
   }
 }
+
+/* Sticky notes */
+#rb-note[aria-pressed=true] { background: #edbf3a; color: #312611; }
+#sticky-editor {
+  width: min(390px,94vw); max-height: 93dvh; padding: 18px; border: none; border-radius: 5px 5px 22px;
+  color: #342a20; color-scheme: light; box-shadow: 0 18px 54px #231b1644;
+}
+#sticky-editor::backdrop { background: #201a154d; }
+#sticky-editor :is(header,footer,.sketch-bar,.sticky-colors) { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+#sticky-editor strong { font: bold 19px var(--serif); }
+#sticky-editor textarea {
+  width:100%; display:block; resize:vertical; margin:10px 0; border:0; background:transparent;
+  color:inherit; font: 20px/1.4 var(--serif); height: 5.8em; user-select:text; -webkit-user-select:text;
+}
+#sticky-editor textarea::placeholder { color:#342a2099; }
+#sticky-editor canvas { width:100%; display:block; background:#ffffff42; border-radius:6px; touch-action:none; cursor:crosshair; }
+#sticky-editor button { min-height:36px; padding:0 6px; border-radius:18px; font-size:14px; }
+#sticky-editor .sketch-bar { font-size:13px; color:#594737; }
+#sticky-editor .sticky-colors { margin: 10px 0 20px; flex-wrap:wrap; }
+#sticky-editor .sticky-colors button { width:32px; min-height:32px; border:1px solid #31261144; }
+#sticky-editor [aria-pressed=true] { outline:2px solid #342a20; outline-offset:2px; }
+#sticky-editor label { font-size:14px; margin-left:auto; }
+#sticky-editor #sticky-save { background:#342a20; color:#fff; padding:0 16px; margin-left:auto; }
+#sticky-delete { color:#822921; }
+.sticky-summary { border-left:5px solid #edbf3a; padding-left:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width: 390px) { body[data-mode='reading'] #bar .ib { min-width:11vw; } }

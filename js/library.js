@@ -1,4 +1,4 @@
-// Import PDFs into the library and export them back out with annotations flattened in.
+// Import books into the library and export them back out with annotations flattened in.
 
 import { openPdf, readMeta, readOutline, renderPageToCanvas, canvasToBlob } from './pdfdoc.js';
 import { chooseLook } from './textures.js';
@@ -7,6 +7,9 @@ import { strokePolygons, strokeLook } from './ink.js';
 import { fromFor } from './leaves.js';
 import * as store from './store.js';
 import { COVER_V, coverCut, judgeCover } from './cover.js';
+
+const ebook = /\.(epub|mobi|azw3|fb2)$/i;
+const supported = f => ebook.test(f.name) || /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
 
 function newId() {
   return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -25,28 +28,52 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
   const skipped = [];
   const failed = [];
   const already = [];
+  let attached = 0;
   const byPrint = new Map(existing.filter((m) => m.fingerprint).map((m) => [m.fingerprint, m]));
   const known = new Set(byPrint.keys());
   const list = [...files];
   for (let i = 0; i < list.length; i++) {
     const file = list[i];
-    if (!/pdf/i.test(file.type) && !/\.pdf$/i.test(file.name)) {
-      skipped.push(file.name);
+    if (!supported(file)) {
+      failed.push(file.name);
       continue;
     }
-    onProgress && onProgress(i, list.length, file.name);
+    onProgress?.(i, list.length, file.name, 0.05);
     let doc = null;
     try {
-      const buf = await file.arrayBuffer();
-      doc = await openPdf(buf);
-      const fp = `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
+      let buf = await file.arrayBuffer();
+      let converted, fp;
+      if (ebook.test(file.name)) {
+        const digest = await crypto.subtle.digest('SHA-256', buf);
+        fp = 'ebook-' + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      } else {
+        doc = await openPdf(buf);
+        fp = `${(doc.fingerprints && doc.fingerprints[0]) || ''}:${file.size}`;
+      }
       if (known.has(fp)) {
+        const existingBook = byPrint.get(fp);
+        if (existingBook && ebook.test(file.name) && !existingBook.originalName) {
+          await store.attachOriginal(existingBook, new File([buf], file.name, { type: file.type }));
+          attached++;
+        }
         skipped.push(file.name);
         if (byPrint.has(fp)) already.push({ meta: byPrint.get(fp), file });
         continue;
       }
-      const m = await readMeta(doc, file.name);
-      const outline = await readOutline(doc);
+      const original = !doc ? new File([buf], file.name, { type: file.type }) : null;
+      if (!doc) {
+        buf = null;
+        const { convertEbook } = await import('./ebook.js');
+        converted = await convertEbook(file, (section, total) => {
+          onProgress?.(i, list.length, file.name, section / total * 0.9);
+        });
+        onProgress?.(i, list.length, file.name, 0.95);
+        buf = converted.bytes;
+        doc = await openPdf(buf);
+      }
+      const fileName = file.name.replace(ebook, '.pdf');
+      const m = await readMeta(doc, fileName);
+      const outline = converted?.outline ?? await readOutline(doc);
       const coverW = 1024;
       const cover = await renderPageToCanvas(doc, 1, coverW, Math.round(coverW / m.coverAspect));
       const analysis = await judgeCover(cover, doc);
@@ -62,8 +89,9 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
         aspect: m.aspect,
         pageW: m.pageW,
         pageH: m.pageH,
-        size: file.size,
-        fileName: file.name,
+        size: buf.byteLength,
+        fileName,
+        ...(original ? { originalName: file.name } : {}),
         addedAt: Date.now() + i,
         openedAt: 0,
         spread: 0,
@@ -80,7 +108,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       if (analysis.text) meta.cut = 1; // (should you want it on the outside, it is still there to read)
       else if (look.coverMode === 'image') meta.cut = await coverCut(doc).catch(() => undefined);
       if (fromFor(meta) > 1) meta.from = fromFor(meta);
-      await store.addBook(meta, new Blob([buf], { type: 'application/pdf' }), coverBlob);
+      await store.addBook(meta, new Blob([buf], { type: 'application/pdf' }), coverBlob, original);
       known.add(fp);
       added.push(meta);
       onAdded && onAdded(meta);
@@ -91,7 +119,7 @@ export async function importFiles(files, existing, onProgress, { shelf = null, s
       if (doc) doc.destroy();
     }
   }
-  return { added, skipped, failed, known: already };
+  return { added, skipped, failed, attached, known: already };
 }
 
 // ------------------------------------------------------------------ folders
@@ -105,10 +133,10 @@ const HIDDEN = (seg) => seg.startsWith('.') || seg === '__MACOSX';
  */
 export function folderShelves(files, pathOf = (f) => f.webkitRelativePath || f.name) {
   const out = new Map();
-  const isPdf = (f) => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name);
+
   const list = [...files]
     .map((f) => ({ f, parts: pathOf(f).split('/').filter(Boolean) }))
-    .filter(({ f, parts }) => isPdf(f) && !parts.some(HIDDEN))
+    .filter(({ f, parts }) => supported(f) && !parts.some(HIDDEN))
     .sort((a, b) => collator.compare(a.parts.join('/'), b.parts.join('/')));
   for (const { f, parts } of list) {
     const name = parts.length > 1 ? parts[0] : '';

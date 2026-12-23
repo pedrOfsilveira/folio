@@ -91,10 +91,24 @@ export function putBooks(books) {
   });
 }
 
-export async function addBook(book, fileBlob, coverBlob) {
+// Separate keys keep PDF-only reads small and work with the existing schema.
+export function getOriginal(id) {
+  return tx(['files'], 'readonly', t => reqP(t.objectStore('files').get(['original', id]))).then(r => r?.blob);
+}
+
+export async function attachOriginal(book, file) {
+  await tx(['books', 'files'], 'readwrite', t => {
+    t.objectStore('files').put({ id: ['original', book.id], blob: file });
+    t.objectStore('books').put({ ...book, originalName: file.name });
+  });
+  book.originalName = file.name;
+}
+
+export async function addBook(book, fileBlob, coverBlob, original) {
   return tx(['books', 'files', 'covers'], 'readwrite', (t) => {
     t.objectStore('books').put(book);
     t.objectStore('files').put({ id: book.id, blob: fileBlob });
+    if (original) t.objectStore('files').put({ id: ['original', book.id], blob: original });
     if (coverBlob) t.objectStore('covers').put({ id: book.id, blob: coverBlob });
   });
 }
@@ -116,9 +130,13 @@ export async function deleteBook(id) {
   return tx(['books', 'files', 'covers', 'marks'], 'readwrite', (t) => {
     t.objectStore('books').delete(id);
     t.objectStore('files').delete(id);
+    t.objectStore('files').delete(['original', id]);
     t.objectStore('covers').delete(id);
     const m = t.objectStore('marks');
     for (const k of keys) m.delete(k);
+  }).then(() => {
+    localStorage.removeItem('folio.time.' + id);
+    localStorage.removeItem('folio.place.' + id);
   });
 }
 

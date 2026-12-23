@@ -1,5 +1,6 @@
 // Touch, Pencil, mouse and wheel on the open book: what each gesture does (turn, peel, catch, tap the bars,
 // zoom and pan, draw), and finding the page under a finger. Mixed into Reader (reader.js).
+import { noteDown, moveNote, finishNote } from './sticky.js';
 import * as THREE from 'three';
 import { clamp, lerp } from './anim.js';
 import { DEG, _m } from './reader-common.js';
@@ -104,6 +105,7 @@ export class Gestures {
 
     clearTimeout(this.holdT);
     if (this.pointers.size === 2) {
+      if (this.gesture?.mode === 'note') finishNote(this, true);
       // pinch: abandon whatever the first finger started
       if (this.gesture && this.gesture.mode === 'pick') this.offerPicked();
       if (this.drawing && this.drawing.mode === 'follow') this.followEnd(false);
@@ -176,6 +178,7 @@ export class Gestures {
       }
     }
     const hit = this.hitPage(e.clientX, e.clientY);
+    if (noteDown(this, hit)) return;
     this.armHold(hit, p);
     if (hit && hit.uvx > 0.78 && !zoomed && !this.fan) {
       // grabbed near the fore-edge: lift the leaf right away
@@ -214,6 +217,7 @@ export class Gestures {
     p.lt = now;
     const g = this.gesture;
 
+    if (g?.mode === 'note') return moveNote(this, g, p);
     if (g && g.mode === 'pinch' && this.pointers.size >= 2) {
       const [a, b] = [...this.pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -316,6 +320,7 @@ export class Gestures {
     if (!p) return;
     clearTimeout(this.holdT);
     const g = this.gesture;
+    if (g?.mode === 'note') return finishNote(this, e.type === 'pointercancel');
     if (g && g.mode === 'pick') {
       this.gesture = null;
       this.offerPicked();

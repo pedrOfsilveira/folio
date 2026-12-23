@@ -12,6 +12,7 @@ import { bindingKind, bindingMaps } from './binding.js';
 import { firstInside, leavesOf, moved, onRight, pageOf, pagesAt, spreadOf } from './leaves.js';
 import { FLAG, flagsOf, makeFlagMesh, flagMatrix, flagScreenBox, pickBox } from './markers.js';
 import { applyPaper } from './paper.js';
+import { armNote } from './sticky.js';
 import { InkLayer } from './ink.js';
 import { openPdf, renderQueue, readOutline } from './pdfdoc.js';
 import * as pagestore from './pagestore.js';
@@ -127,6 +128,7 @@ export class Reader {
   async open(entry, { at = null } = {}) {
     if (this.active) return;
     const app = this.app;
+    this.notePreview = null;
     this.entry = entry;
     this.meta = entry.meta;
     const d = (this.d = entry.d);
@@ -226,8 +228,10 @@ export class Reader {
         this.requestPage(d.from, 1);
         this.requestPage(d.from - 1, 1);
         readOutline(doc).then((o) => {
-          this.outline = o;
-          app.ui.onOutline && app.ui.onOutline(o);
+          if (!this.active || this.visit !== visit) return;
+          // Converted books keep their chapter list in the library record.
+          this.outline = o.length ? o : this.meta.outline || [];
+          app.ui.onOutline?.(this.outline);
         });
       })
       .catch((err) => {
@@ -875,6 +879,7 @@ export class Reader {
 
   // =============================================================== tools & bar
   setTool(tool) {
+    if (tool && this.placingNote) armNote(this, false);
     this.tool = this.tool === tool ? null : tool;
     if (!this.tool) this.app.ui.toggleInkPop(false);
     this.hover.target = 0;

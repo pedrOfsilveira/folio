@@ -2,6 +2,8 @@
 // panel with every book, one book, a shelf or the settings (ui-panel.js), an open book's search, contents and notes
 // (ui-book.js). Its pictures: ui-pictures.js.
 
+import { armNote } from './sticky.js';
+import { startClock } from './reading.js';
 import { ICON, setIcon, nameIt } from './icons.js';
 import { clamp } from './anim.js';
 import { pageOf } from './leaves.js';
@@ -35,6 +37,12 @@ export class UI {
   bind() {
     const r = () => this.app.reader;
     const on = (id, fn) => $(id).addEventListener('click', fn);
+    startClock(this.app);
+    on('rb-note', () => {
+      this.closePopovers();
+      armNote(r(), !r().placingNote);
+      this.pokeChrome();
+    });
     on('rb-close', () => r().close());
     on('rb-prev', () => r().prev());
     on('rb-next', () => r().next());
@@ -188,7 +196,11 @@ export class UI {
   // tip stays in view at the foot of the page; a tap on it brings back the tray.
   setReading(on) {
     this.body.dataset.mode = on ? 'reading' : 'shelf';
-    if (!on) delete this.body.dataset.tool;
+    if (!on) {
+      delete this.body.dataset.tool;
+      armNote(this.app.reader, false);
+      this.app.reader.notePreview = null;
+    }
     this.closePopovers();
     $('tray').hidden = !on;
     this.syncName();

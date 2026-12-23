@@ -206,6 +206,7 @@ export function leafUniforms() {
   return {
     mapFront: { value: blankWhite },
     mapBack: { value: blankWhite },
+    notesMap: { value: clearInk },
     inkFront: { value: clearInk },
     inkBack: { value: clearInk },
     paperSeed: { value: new THREE.Vector2() }, // every sheet is cut from a different part of the roll
@@ -264,6 +265,7 @@ varying vec3 vN;
 varying vec3 vP;
 uniform sampler2D mapFront;
 uniform sampler2D mapBack;
+uniform sampler2D notesMap;
 uniform sampler2D inkFront;
 uniform sampler2D inkBack;
 uniform sampler2D paperNear;
@@ -503,6 +505,8 @@ void main() {
     night = mix(night, mix(pen, glow, dye), ink.a);
     col = mix(col * mix(vec3(1.0), ink.rgb, ink.a), night, dusk);
   } else col *= mix(vec3(1.0), ink.rgb, ink.a);
+  vec4 notePaper = texture2D(notesMap, vec2(puv.x * 0.5 + (front ? 0.0 : 0.5), puv.y));
+  col = mix(col, notePaper.rgb, notePaper.a);
   vec3 sheet = paperTint * leafTint * pulp.a * (1.0 + (fibres.b - 0.5) * grainK);
   // a touch toned at the edges, as paper ages from the outside in
   float eD = min(1.0 - vUv.x, min(vUv.y, 1.0 - vUv.y));

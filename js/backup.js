@@ -24,6 +24,11 @@ export async function makeBackup(metas, step = () => {}) {
     names.add(name.toLowerCase());
     const cover = await store.getCover(m.id);
     files.push({ name: `PDFs/${name}.pdf`, blob: pdf, title: m.title });
+    if (m.originalName) {
+      const source = await store.getOriginal(m.id);
+      if (!source) throw new Error('Missing original for ' + m.title);
+      files.push({ name: `originals/${m.id}`, blob: source, title: m.title });
+    }
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
     books.push({ ...m, file: `PDFs/${name}.pdf` });
     const its = await store.getMarks(m.id);
@@ -82,7 +87,11 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     step(i++, lib.books.length, was.title);
     const marks = new Map((lib.marks || {})[was.id] || []);
     const mine = here.get(was.fingerprint) || metas.find((m) => m.id === was.id && m.size === was.size);
+    const source = was.originalName && parts.get(`originals/${was.id}`);
+    const original = source ? new File([await source.arrayBuffer()], was.originalName) : null;
+    if (!original) delete was.originalName;
     if (mine) {
+      if (original && !mine.originalName) await store.attachOriginal(mine, original);
       if (await join(mine, was, marks)) res.marked.push(mine.id);
       res.joined++;
       continue;
@@ -98,7 +107,7 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     ids.add(meta.id);
     const cover = parts.get(`covers/${was.id}.jpg`);
     // (copies: slices of the chosen file would be gone with it)
-    await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }));
+    await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), original);
     for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);
     if (meta.fingerprint) here.set(meta.fingerprint, meta);
     res.added.push(meta);
@@ -117,6 +126,9 @@ async function join(mine, was, marks) {
   mine.bookmarks = [...flags].sort((a, b) => a - b);
   const names = { ...(was.flagNames || {}), ...(mine.flagNames || {}) };
   if (Object.keys(names).length) mine.flagNames = names;
+  const ids = new Set((mine.stickies || []).map(n => n.id));
+  const missingNotes = (was.stickies || []).filter(note => !ids.has(note.id));
+  if (missingNotes.length) mine.stickies = [...(mine.stickies || []), ...missingNotes];
   if (!mine.own && was.own) mine.own = was.own;
   if ((was.openedAt || 0) > (mine.openedAt || 0)) {
     mine.spread = was.spread;
@@ -132,5 +144,5 @@ async function join(mine, was, marks) {
         added++;
       }
   }
-  return added > 0;
+  return added > 0 || missingNotes.length > 0;
 }

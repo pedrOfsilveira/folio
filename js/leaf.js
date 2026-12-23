@@ -30,6 +30,11 @@ export class Leaf extends LeafMesh {
 
   setPages(front, back, inkFront, inkBack) {
     const { u } = this;
+    if (!front && !back) {
+      this.noteMap?.dispose();
+      this.noteMap = this.noteList = null;
+      u.notesMap.value = clearInk;
+    }
     u.mapFront.value = front || blankWhite;
     u.mapBack.value = back || blankWhite;
     u.inkFront.value = inkFront || clearInk;
