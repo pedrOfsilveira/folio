@@ -137,7 +137,9 @@ export class Reader {
     this.tl = 0;
     const saved = clamp(this.meta.spread || 0, 0, d.leaves);
     this.sTarget = at != null ? clamp(this.spreadWith(at), 0, d.leaves) : saved;
-    this.finger = at != null && saved > 0 && saved !== this.sTarget ? { s: saved, side: this.meta.side || 0 } : null;
+    const { near } = this.meta; // (closed while close to a page: the spot of it)
+    this.nearSpot = near && this.spreadWith(near.page) === saved ? { ...near, s: saved, side: this.sideWith(near.page) } : null;
+    this.finger = at != null && saved > 0 && saved !== this.sTarget ? { s: saved, side: this.meta.side ?? (this.nearSpot ? this.nearSpot.side : 0), spot: this.nearSpot } : null;
     this.jumpLanded = at != null ? this.sTarget : null;
     this.s = Math.max(0, this.sTarget - OPEN.short);
     this.flights.length = 0;
@@ -260,6 +262,8 @@ export class Reader {
       this.s = this.fan.s1;
       this.fan = null;
     }
+    clearTimeout(this._saveT);
+    this.saveSpread(); // (as long as it is known where you were)
     if (this.follow) this.followEnd();
     this.ink && this.ink.cancel();
     this.closeText();
@@ -276,8 +280,6 @@ export class Reader {
     this.poses.from.pos.copy(this.root.position);
     this.poses.from.quat.copy(this.root.quaternion);
     this.poses.from.scale = this.root.scale.x;
-    clearTimeout(this._saveT);
-    this.saveSpread();
     this.app.clearPeek();
     this.app.ui.setReading(false, this);
     this.app.invalidate();
@@ -408,7 +410,12 @@ export class Reader {
     }
     if (this.zoomSettleAt && time > this.zoomSettleAt) {
       this.zoomSettleAt = 0;
+      if (this.refit && !this.zoomed) this.resize();
       this.onZoomSettled();
+      if ((this.zoomed || this.meta.near) && this.phase === 'reading') {
+        clearTimeout(this._saveT); // (where you are on the page belongs to your place)
+        this._saveT = setTimeout(() => this.saveSpread(), 600);
+      }
     }
 
     // leaves in the air, and the stacks they leave and land on
@@ -450,6 +457,8 @@ export class Reader {
     this.side = this.sideOf(this.sTarget, this.side);
     this.home();
     if (this.sTarget !== this.s) this.jump(this.sTarget);
+    // closed while you were close to a page: back to that spot
+    if (this.nearSpot && this.jumpLanded == null) this.toSpot(this.nearSpot, true);
   }
 
 
@@ -560,6 +569,7 @@ export class Reader {
   initMarkers() {
     this.flagMeshes = new Map();
     this.flags = [];
+    this.flagsUp = false; // the book is fitted with room for them
     this.syncFlags();
     this.syncFinger();
   }
@@ -599,9 +609,13 @@ export class Reader {
       }
       m.userData.flag = f;
     }
-    const room = !!this.flags.length !== !!flags.length;
     this.flags = flags;
-    if (room && this.phase === 'reading') this.resize(); // (flags need room over the page)
+    // (flags need room over the page)
+    this.refit = this.flagsUp !== flags.length > 0;
+    if (this.phase !== 'reading') {
+      this.refit = false;
+      this.flagsUp = flags.length > 0;
+    } else if (this.refit && !this.zoomed) this.resize();
     this.app.invalidate();
   }
 
@@ -718,11 +732,11 @@ export class Reader {
     s = clamp(s, 0, this.d.leaves);
     side = this.sideOf(s, side);
     if (s === this.s) {
-      if (this.solo && side !== this.side) this.look(side, 1);
+      if (this.zoomed || (this.solo && side !== this.side)) this.look(side, 1, true); // (zoomed in: to the head of that page)
       return;
     }
     if (this.finger && this.finger.s === s) return this.returnToFinger(side);
-    if (!this.finger && this.s > 0) this.finger = { s: this.s, side: this.side };
+    if (!this.finger && this.s > 0) this.finger = { s: this.s, side: this.side, spot: this.zoomed ? this.spot() : null };
     this.jumpLanded = s;
     this.syncFinger();
     this.goToSpread(s, side);
@@ -737,6 +751,7 @@ export class Reader {
     this.jumpLanded = null;
     this.syncFinger();
     this.goToSpread(f.s, side ?? f.side);
+    if (f.spot && (side == null || side === f.spot.side)) this.toSpot(f.spot, true); // (to the very line)
   }
 
 
@@ -825,6 +840,7 @@ export class Reader {
     this.riding = null;
     this.side = side;
     this.setRest();
+    this.cameFrom = null;
     if (this.zoomed) this.arrive(1, side, s);
     else this.home();
   }
@@ -872,6 +888,11 @@ export class Reader {
     this.meta.spread = at.s;
     if (this.solo) this.meta.side = at.side;
     else delete this.meta.side;
+    // zoomed in, also the spot of the page
+    const spot = this.finger ? at.spot : this.zoomed ? this.spot() : null;
+    const page = spot && this.spreadPages(at.s)[spot.side ? 'right' : 'left'];
+    if (page) this.meta.near = { page, u: +spot.u.toFixed(4), v: +spot.v.toFixed(4), cm: +spot.cm.toFixed(3) };
+    else delete this.meta.near;
     this.meta.openedAt = Date.now();
     store.putBook(this.meta).catch(() => {});
   }
@@ -1000,7 +1021,7 @@ export class Reader {
   resize() {
     if (!this.active) return;
     const near = this.zoomed;
-    this.measureView();
+    if (near || !this.makeRoom()) this.measureView();
     if (this.phase === 'reading') {
       if (!near) this.home();
       this.updateBar();
@@ -1047,6 +1068,16 @@ export class Reader {
       case 'r':
         this.returnToFinger();
         return true;
+      case 'ArrowUp':
+      case 'ArrowDown': {
+        if (!this.zoomed) return false;
+        // (held down, by small steps one after another)
+        const by = (e.repeat ? 0.035 : 0.12) * this.app.height * this.worldPerPx(this.zoomTarget);
+        this.panTarget.y += k === 'ArrowUp' ? by : -by;
+        this.clampPan();
+        this.app.invalidate();
+        return true;
+      }
       case '+':
       case '=':
         this.setZoom(this.zoomStep(1.12));
