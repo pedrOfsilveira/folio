@@ -1,3 +1,4 @@
+import { mountGoogleSettings } from "./google-books.js";
 import { mountCatalog } from './ui-catalog.js';
 import { mountDrive } from './drive-ui.js';
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
@@ -251,6 +252,7 @@ export class PanelUI {
          <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
          <section><div class="line"><label for="st-catalog">${navigator.language.startsWith('pt') ? 'Buscar dados de novos livros' : 'Look up new books'}</label><button type="button" id="st-catalog" role="switch" class="switch" data-auto-catalog></button></div>
            <p class="quiet">${navigator.language.startsWith('pt') ? 'Envia título e autor à Open Library após a importação.' : 'Sends the title and author to Open Library after import.'}</p></section>
+         <section id="google-books"></section>
          <section id="drive"></section>
          <section class="folio-info">
            <nav lang="en" aria-label="Folio in English">
@@ -269,6 +271,7 @@ export class PanelUI {
     );
     this.tabs(body, tab);
     app.autoCatalog.syncControls();
+    mountGoogleSettings(body.querySelector("#google-books"));
     mountDrive(body.querySelector('#drive'), app);
     this.mountPaperEditor(body.querySelector('#pe-lib'), app.libraryPaper, (st, final) => app.setLibraryPaper(st, { final }));
     const wear = body.querySelector('#st-wear');

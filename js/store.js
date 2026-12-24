@@ -139,10 +139,17 @@ export function applyLookup(meta, patch, cover) {
   });
 }
 
-export function saveCatalog(meta, cover) {
-  return tx(['books', 'covers'], 'readwrite', t => {
-    t.objectStore('books').put(meta);
-    if (cover) t.objectStore('covers').put({ id: ['catalog', meta.id], blob: cover });
+export function saveCatalog(id, patch, cover) {
+  return tx(['books', 'covers'], 'readwrite', async t => {
+    const books = t.objectStore('books');
+    const saved = await reqP(books.get(id));
+    if (!saved) return false;
+    if (cover) {
+      patch.look = { ...saved.look, catalog: true };
+      t.objectStore('covers').put({ id: ['catalog', id], blob: cover });
+    }
+    books.put({ ...saved, ...patch });
+    return true;
   });
 }
 

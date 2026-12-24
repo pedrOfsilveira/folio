@@ -1767,3 +1767,6 @@ body[data-mode='reading'] #empty {
 #catalog .catalog-editor summary { padding:13px 12px; text-align:center; list-style:none; background:var(--fill); border-radius:13px; font-weight:500; }
 .catalog-editor summary::-webkit-details-marker { display:none; }
 .book-download .btn { width:100%; background:none; font-size:14px; }
+#catalog img.google-badge { width:62px; height:30px; border-radius:0; background:white; vertical-align:middle; }
+#catalog .google-source { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:14px; }
+#catalog .google-source a { font-weight:600; text-decoration:underline; }

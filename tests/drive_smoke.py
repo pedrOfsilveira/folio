@@ -58,6 +58,8 @@ with sync_playwright() as pw:
     page.set_default_timeout(6000)
     status = page.locator('#drive output')
     expect(page.locator('#drive details')).to_be_hidden()
+    expect(page.locator('#drive-connect')).to_have_text('Load Google sign-in')
+    page.click('#drive-connect')
     expect(page.locator('#drive-connect')).to_have_text('Connect Google Drive')
     page.click('#drive-connect')
     expect(status).to_have_text('Connected for this session.')

@@ -237,5 +237,4 @@ export function mountDrive(root, application) {
     } else status('Automatic backups off.');
   };
   render();
-  if (clientId && !ready) loadGoogle();
 }

@@ -12,7 +12,7 @@ Folio can back up each reader's library directly to their own private Google Dri
 
 ## Back up and restore
 
-- Tap **Connect Google Drive**, select the intended Google account, then choose **Back up now**. Wait for confirmation. Sign-in alone does not upload anything.
+- Tap **Load Google sign-in**, then **Connect Google Drive**, select the intended Google account, then choose **Back up now**. Wait for confirmation. Sign-in alone does not upload anything.
 - Optional automatic backups run every 15 minutes while the page is visible, online and authorized. A reload, disconnection or expired Google token ends the session. Reconnect manually and enable automatic backup again. No refresh token is stored.
 - On another device open the same deployment, connect the same account and choose a dated backup. **Restore** verifies the files before merging them into the local library. Missing books are added. Matching books keep local content and merge bookmarks, missing sticky notes and marks on unmarked pages. Recent reading positions take precedence. Settings and reading statistics restore only into an empty library. Keep a local ZIP before merging.
 - **Disconnect** ends Folio's local session. Manage Google's authorization under [account connections](https://myaccount.google.com/connections).

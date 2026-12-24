@@ -1,3 +1,4 @@
+import { googleEnabled, searchGoogle } from './google-books.js';
 import { searchBooks, description, fetchCover, clean } from './catalog.js';
 import * as store from './store.js';
 
@@ -8,17 +9,20 @@ const normalize = value => clean(value).replace(/\s+/g, ' ').trim();
 const byline = name => normalize(name).split(' ').filter(Boolean).sort().join(' ');
 
 // An edition's localized name can differ from its work's original title.
-export function matchBook(meta, results) {
+function candidates(meta, results) {
   const title = normalize(meta.title);
-  if (!title) return;
+  if (!title) return [];
   const exact = results.filter(b => [b.title, b.workTitle].some(t => normalize(t) === title));
-  if (!exact.length) return;
+  if (!exact.length) return [];
   const primary = b => byline(b.firstAuthor || b.author);
-  if (!meta.author && (title.length < 4 || !primary(exact[0]) ||
-      exact.some(b => primary(b) !== primary(exact[0])))) return;
-  const matches = meta.author ? exact.filter(b => byline(b.author) === byline(meta.author) ||
+  if (!meta.author && exact.length === 1 && (title.length < 4 || !primary(exact[0]))) return [];
+  return meta.author ? exact.filter(b => byline(b.author) === byline(meta.author) ||
     primary(b) === byline(meta.author)) : exact;
-  return matches.sort((a, b) => b.votes - a.votes)[0];
+}
+
+export function matchBook(meta, results) {
+  const matches = candidates(meta, results);
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export class AutoCatalog {
@@ -36,7 +40,7 @@ export class AutoCatalog {
     for (const el of document.querySelectorAll('[data-auto-catalog]')) {
       el.setAttribute('aria-checked', String(this.enabled));
       if (el.dataset.autoCatalog === 'label') {
-        el.textContent = (this.enabled ? '✓ ' : '') + (pt ? 'Buscar dados na Open Library' : 'Look up books on Open Library');
+        el.textContent = (this.enabled ? '✓ ' : '') + (pt ? 'Buscar dados de novos livros' : 'Look up new books');
       }
       el.onclick = () => {
         this.enabled = !this.enabled;
@@ -79,17 +83,30 @@ export class AutoCatalog {
         try {
           if (current()) {
             const query = [job.title, job.author].filter(Boolean).join(' ').slice(0, 220);
-            const results = await searchBooks(query, signal, job);
-            const match = matchBook(job, results);
+            let results;
+            try {
+              results = await searchBooks(query, signal, job);
+            } catch (error) {
+              if (!googleEnabled() || signal.aborted || !navigator.onLine) throw error;
+              results = [];
+            }
+            const hits = candidates(job, results);
+            // Multiple plausible editions require manual review, even across providers.
+            let match = hits.length === 1 ? hits[0] : undefined;
+            if (!hits.length && googleEnabled() && current() && !signal.aborted) {
+              const alternatives = await searchGoogle(query, signal);
+              match = matchBook(job, alternatives);
+              if (!googleEnabled()) match = undefined;
+            }
             if (match && current()) {
-              const { work, isbn, genre, publisher, year, rating, votes } = match;
-              const synopsis = await description(work, signal).catch(() => '');
+              const { work, googleId, isbn, genre, publisher, year, rating, votes } = match;
+              const synopsis = googleId ? match.synopsis : await description(work, signal).catch(() => '');
               const local = current();
               const cover = match.cover && local?.look.coverMode === 'cloth' && !local.hasCatalogCover
                 ? await fetchCover(match.cover, signal).catch(() => null) : null;
               const meta = current();
               if (meta && !signal.aborted && navigator.onLine) {
-                const patch = { author: meta.author || match.author, catalog: { work, isbn, genre, publisher, year, rating, votes, synopsis } };
+                const patch = { author: meta.author || match.author, catalog: { work, googleId, isbn, genre, publisher, year, rating, votes, synopsis } };
                 if (cover && !meta.hasCatalogCover && meta.look.coverMode === 'cloth') {
                   patch.look = { ...meta.look, catalog: true };
                   patch.hasCatalogCover = true;

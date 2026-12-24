@@ -72,6 +72,8 @@ def device(browser, name):
       document.body.replaceChildren(panel);
       mountDrive(panel,r.app);
     }""", name)
+    expect(p.locator('#drive-connect')).to_have_text('Load Google sign-in')
+    p.click('#drive-connect')
     expect(p.locator('#drive-connect')).to_have_text('Connect Google Drive')
     p.click('#drive-connect')
     expect(p.locator('output')).to_have_text('Connected for this session.')
