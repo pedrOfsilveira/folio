@@ -29,7 +29,7 @@ with sync_playwright() as pw:
         assert request.headers.get('x-goog-api-key') == 'mock-only'
         assert 'authorization' not in request.headers and 'mock-only' not in request.url
         if query == 'quota':
-            return route.fulfill(status=429, json={})
+            return route.fulfill(status=429, headers={'Retry-After':'1','Access-Control-Expose-Headers':'Retry-After'}, json={})
         volume = {'id':'Vol_1', 'volumeInfo':{
             'title':query, 'authors':['Outro Autor'], 'publisher':'Editora',
             'description':'<img src="https://invalid.example">', 'categories':['Ficção'],
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
     expect(p.locator('.catalog-editor [role=status]')).to_contain_text('Muitas buscas')
     p.fill('#catalog input[type=search]', '978-8525406798')
     p.click('.search-google')
-    expect(p.locator('.catalog-results a')).to_have_attribute('href','https://books.google.com/books?id=Vol_1')
+    expect(p.locator('.catalog-results a')).to_have_attribute('href','https://books.google.com/books?id=Vol_1', timeout=16000)
     assert calls[-1] == ('GB','isbn:9788525406798')
     p.click('.catalog-results button')
     expect(p.locator('#catalog [name=genre]')).to_have_value('Manual')

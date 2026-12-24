@@ -1,5 +1,8 @@
 // The key and consent live only for this page. No Drive or storage access.
+import { requestSlot, checkResponse } from './catalog.js';
+
 let session;
+export const googleConsent = () => session?.controller.signal;
 export const googleEnabled = () => Boolean(session);
 export const googleName = () => navigator.language.startsWith('pt') ? 'Google Livros' : 'Google Books';
 export const googleBadge = '<img class="google-badge" src="assets/poweredby.png" alt="Powered by Google">';
@@ -44,12 +47,13 @@ export async function searchGoogle(query, signal) {
     q: isbn ? 'isbn:' + isbn : query, printType: 'books', maxResults: 10,
     fields: 'items(id,volumeInfo(title,authors,publisher,publishedDate,industryIdentifiers,categories,description,averageRating,ratingsCount))',
   });
+  await requestSlot('google', AbortSignal.any([signal, googleConsent()]));
   const combined = AbortSignal.any([signal, session.controller.signal, AbortSignal.timeout(15000)]);
   const response = await fetch('https://www.googleapis.com/books/v1/volumes?' + params, {
     headers: { 'X-Goog-Api-Key': session.key }, credentials: 'omit', cache: 'no-store',
     redirect: 'error', referrerPolicy: 'strict-origin', signal: combined,
   });
-  if (!response.ok) throw Error(String(response.status));
+  checkResponse('google', response);
   const data = await response.json();
   combined.throwIfAborted();
   const books = [];

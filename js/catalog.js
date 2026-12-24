@@ -1,5 +1,32 @@
 // Manual and background lookups share the public API request budget.
-let nextRequest = 0;
+const nextRequest = new Map();
+
+export async function requestSlot(provider, signal) {
+  signal.throwIfAborted();
+  while (nextRequest.get(provider) > Date.now()) {
+    await new Promise((resolve, reject) => {
+      const stop = () => { clearTimeout(timer); reject(signal.reason); };
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', stop);
+        resolve();
+      }, Math.min(60000, nextRequest.get(provider) - Date.now()));
+      signal.addEventListener('abort', stop, { once: true });
+    });
+    signal.throwIfAborted();
+  }
+  if (!navigator.onLine) throw TypeError('Offline');
+  nextRequest.set(provider, Date.now() + 1100);
+}
+
+export function checkResponse(provider, response) {
+  if (response.ok) return;
+  if ([429, 503].includes(response.status)) {
+    const retry = response.headers.get('Retry-After');
+    const until = /^\d+$/.test(retry) ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+    nextRequest.set(provider, Math.max(nextRequest.get(provider), until || Date.now() + 10000));
+  }
+  throw Error(String(response.status));
+}
 const base = 'https://openlibrary.org';
 const fields = ['key','title','author_name','cover_i','ratings_average','ratings_count','subject',
   'first_publish_year','editions','editions.key','editions.title','editions.cover_i',
@@ -10,28 +37,27 @@ export const clean = s => text(s).normalize('NFD').replace(/\p{M}/gu, '').toLowe
 const workKey = /^\/works\/OL\d+W$/;
 
 async function request(url, signal) {
-  if (url.startsWith(base + '/')) {
-    const start = Math.max(nextRequest, Date.now());
-    nextRequest = start + 1100;
-    if (start > Date.now()) await new Promise(resolve => setTimeout(resolve, start - Date.now()));
-    signal.throwIfAborted();
-  }
+  const provider = url.startsWith(base + '/') ? 'openlibrary' : 'covers';
+  await requestSlot(provider, signal);
   const response = await fetch(url, {
     credentials: 'omit', referrerPolicy: 'no-referrer',
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
   });
-  if (!response.ok) throw Error(String(response.status));
+  checkResponse(provider, response);
   return response;
 }
 
-export async function searchBooks(query, signal, meta) {
+export async function searchBooks(query, signal, meta, grouped = false) {
   const digits = query.replace(/[\s-]/g, '').toUpperCase();
   const isbn = /^(?:\d{9}[\dX]|\d{13})$/.test(digits) ? digits : '';
   const params = new URLSearchParams({
-    q: isbn ? 'isbn:' + isbn : query, fields, limit: 8,
+    q: isbn ? 'isbn:' + isbn : query, fields, limit: grouped ? 100 : 8,
     lang: navigator.language.startsWith('pt') ? 'pt' : 'en',
   });
   const data = await (await request(base + '/search.json?' + params, signal)).json();
+  // A truncated set cannot establish a unique match for any one title.
+  if (grouped && (data.numFoundExact === false || data.numFound > data.docs.length ||
+      (data.numFound == null && data.docs.length >= 100))) return null;
   const terms = clean(query).split(' ').filter(Boolean);
   const books = [];
   for (const work of data.docs) {

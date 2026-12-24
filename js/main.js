@@ -859,6 +859,7 @@ class App {
       this.reader.close();
       return;
     }
+    this.autoCatalog.cancel(meta.id);
     await store.deleteBook(meta.id);
     const row = this.shelf.entries;
     const idx = this.shelf.selected;
@@ -875,6 +876,7 @@ class App {
       this.reader.close();
       return;
     }
+    for (const id of ids) this.autoCatalog.cancel(id);
     for (const m of metas) await store.deleteBook(m.id);
     const cur = this.currentMeta();
     await this.loadLibrary(cur && !ids.has(cur.id) ? cur.id : null);

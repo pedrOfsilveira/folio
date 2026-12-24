@@ -1,3 +1,4 @@
+import { mountBatch } from './ui-catalog-batch.js';
 import { mountGoogleSettings } from "./google-books.js";
 import { mountCatalog } from './ui-catalog.js';
 import { mountDrive } from './drive-ui.js';
@@ -94,6 +95,7 @@ export class PanelUI {
       'index',
       books(metas.length),
       `<div class="confirm" id="bulk-confirm" style="margin:4px 0 12px" hidden><button type="button" class="btn red" data-act="yes" aria-label="Delete them">${ICON.trash}<b class="count"></b>${ICON.check}</button><button type="button" class="btn" data-act="no" aria-label="Keep them">${ICON.close}</button></div>
+       <details id="catalog-batch"></details>
        <ul class="rows books">${metas
          .map((m) => {
            const s = spineSize(app, m);
@@ -107,7 +109,7 @@ export class PanelUI {
     );
     const list = body.querySelector('.rows');
     const here = list.querySelector('.here');
-    if (here) here.scrollIntoView({ block: 'center' });
+    if (here && !app.autoCatalog.batch) here.scrollIntoView({ block: 'center' });
     const find = $('f-books');
     if (find) {
       find.addEventListener('input', () => {
@@ -130,7 +132,9 @@ export class PanelUI {
     const picked = new Set();
     const act = (a) => this.panel.querySelector(`[data-act="${a}"]`);
     const on = () => list.classList.contains('selecting');
+    const renderBatch = mountBatch($('catalog-batch'), this, picked, on, () => act('select').click());
     const sync = () => {
+      renderBatch();
       act('select').setAttribute('aria-pressed', String(on()));
       act('all').hidden = !on();
       if (find) find.parentElement.hidden = on();
@@ -471,6 +475,7 @@ export class PanelUI {
       const a = q('#f-author').value.trim();
       if (!((t && t !== meta.title) || a !== (meta.author || ''))) return;
       if (t) meta.title = t;
+      if (a !== (meta.author || '')) meta.manualAuthor = true;
       meta.author = a;
       app.autoCatalog.cancel(meta.id);
       q('.book-author').hidden = !a;

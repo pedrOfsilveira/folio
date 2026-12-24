@@ -1770,3 +1770,11 @@ body[data-mode='reading'] #empty {
 #catalog img.google-badge { width:62px; height:30px; border-radius:0; background:white; vertical-align:middle; }
 #catalog .google-source { display:flex; align-items:center; gap:10px; margin:8px 0; font-size:14px; }
 #catalog .google-source a { font-weight:600; text-decoration:underline; }
+#catalog-batch { margin:4px 0 12px; padding:10px 12px; border-radius:14px; background:var(--fill); font-size:14px; }
+#catalog-batch summary { cursor:pointer; font-weight:600; padding:4px 0; }
+#catalog-batch .btn, #catalog-batch progress { width:100%; margin-top:6px; }
+#catalog-batch .btn:disabled { opacity:.55; }
+#catalog-batch output { display:block; line-height:1.5; margin-top:8px; }
+#catalog-batch .google-badge { vertical-align:middle; background:white; }
+.batch-review { max-height:180px; overflow:auto; }
+.batch-review button { display:block; width:100%; text-align:left; padding:10px 0; overflow-wrap:anywhere; }
