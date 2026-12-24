@@ -1,14 +1,21 @@
-// One public catalog. Nothing is sent until the reader submits a search.
+// Manual and background lookups share the public API request budget.
+let nextRequest = 0;
 const base = 'https://openlibrary.org';
 const fields = ['key','title','author_name','cover_i','ratings_average','ratings_count','subject',
   'first_publish_year','editions','editions.key','editions.title','editions.cover_i',
   'editions.publisher','editions.publish_date','editions.isbn'].join(',');
 const text = v => typeof v === 'string' ? v.trim() : '';
 const list = v => Array.isArray(v) ? v.map(text).filter(Boolean) : [];
-const clean = s => text(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const clean = s => text(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const workKey = /^\/works\/OL\d+W$/;
 
 async function request(url, signal) {
+  if (url.startsWith(base + '/')) {
+    const start = Math.max(nextRequest, Date.now());
+    nextRequest = start + 1100;
+    if (start > Date.now()) await new Promise(resolve => setTimeout(resolve, start - Date.now()));
+    signal.throwIfAborted();
+  }
   const response = await fetch(url, {
     credentials: 'omit', referrerPolicy: 'no-referrer',
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
@@ -42,7 +49,7 @@ export async function searchBooks(query, signal, meta) {
       + terms.filter(t => full.includes(t)).length * 4;
     const average = Number(work.ratings_average);
     books.push({
-      score, work: work.key, title, author, publisher: list(ed.publisher)[0] || '',
+      score, work: work.key, workTitle: text(work.title), firstAuthor: list(work.author_name)[0], title, author, publisher: list(ed.publisher)[0] || '',
       year: String(ed.publish_date?.[0] || work.first_publish_year || ''),
       isbn: ids.includes(isbn) ? isbn : ids.find(s => s.length === 13) || ids[0] || '',
       genre: (genres.length ? genres : subjects).slice(0, 3).join(' · '),

@@ -2,7 +2,7 @@ import { coverUrl, description, fetchCover, fileStem, searchBooks } from './cata
 import { esc } from './ui-common.js';
 import { saveCatalog } from './store.js';
 
-export function mountCatalog(root, ui, meta) {
+export function mountCatalog(root, ui, meta, timeLabel = '') {
   const pt = navigator.language.startsWith('pt');
   const tr = (en, br) => pt ? br : en;
   const q = s => root.querySelector(s);
@@ -13,12 +13,23 @@ export function mountCatalog(root, ui, meta) {
     publisher: tr('Publisher', 'Editora'), year: tr('Year', 'Ano'), isbn: 'ISBN',
   };
   const rating = item => item.rating ? '★ ' + item.rating + '/5 · Open Library (' + item.votes + ')' : '';
-  const summary = [c.genre, [c.publisher, c.year].filter(Boolean).join(' · '), c.isbn && 'ISBN ' + c.isbn, rating(c)].filter(Boolean);
+  const genres = String(c.genre || '').split(' · ').filter(Boolean);
+  const facts = [
+    [tr('Publisher', 'Editora'), c.publisher], [tr('Published', 'Publicação'), c.year],
+    ['ISBN', c.isbn], [tr('Reading time','Tempo de leitura'), timeLabel],
+  ].filter(([, value]) => value);
+  const waiting = ui.app.autoCatalog.queue.has(meta.id);
+  const source = /^\/works\/OL\d+W$/.test(c.work) ? `<a href="https://openlibrary.org${esc(c.work)}" target="_blank" rel="noopener noreferrer">Open Library</a>` : '';
   root.innerHTML = `
-    ${summary.length ? '<p class="quiet">' + summary.map(esc).join('<br>') + '</p>' : ''}
-    ${c.synopsis ? '<details><summary>' + tr('Synopsis', 'Sinopse') + '</summary><p class="synopsis">' + esc(c.synopsis) + '</p></details>' : ''}
+    ${waiting ? `<p class="quiet" role="status">${navigator.onLine ? tr('Looking up book details…','Buscando dados do livro…') : tr('Will search when online','Busca pendente até a conexão voltar')}</p>` : ''}
+    ${genres.length ? `<div class="book-genres">${genres.map(g => '<span>' + esc(g) + '</span>').join('')}</div>` : ''}
+    ${c.synopsis ? `<div class="book-summary"><h3>${tr('Synopsis','Sinopse')}</h3>
+      <p class="synopsis" id="book-description">${esc(c.synopsis)}</p>
+      <button type="button" class="read-more" aria-controls="book-description" aria-expanded="false" hidden>${tr('Read more','Ler mais')}</button></div>` : ''}
+    ${facts.length ? `<dl class="book-facts">${facts.map(([k,v]) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('')}</dl>` : ''}
+    ${source ? `<div class="book-source">${tr('Source','Fonte')} · ${source}</div>` : ''}
     <details class="catalog-editor">
-      <summary>${tr('Find book details', 'Buscar dados do livro')}</summary>
+      <summary>${meta.catalog ? tr('Edit or find another edition','Editar ou buscar outra edição') : tr('Find book details', 'Buscar dados do livro')}</summary>
       <p class="quiet">${tr('Search Open Library by title, author or ISBN. Your file stays on this device.', 'Busque por título, autor ou ISBN na Open Library. O arquivo fica no aparelho.')}</p>
       <form class="line"><div class="card"><input type="search" aria-label="Title / ISBN" maxlength="220" required></div>
         <button class="btn" type="submit">${tr('Search', 'Buscar')}</button></form>
@@ -27,6 +38,21 @@ export function mountCatalog(root, ui, meta) {
       <button type="button" class="btn manual">${tr('Edit manually', 'Editar manualmente')}</button>
       <div class="catalog-review" hidden></div>
     </details>`;
+  const more = q('.read-more');
+  if (more) {
+    const paragraph = q('.synopsis');
+    const measure = () => {
+      if (!paragraph.isConnected || !paragraph.clientHeight) return;
+      more.hidden = !paragraph.classList.contains('expanded') && paragraph.scrollHeight <= paragraph.clientHeight + 1;
+    };
+    requestAnimationFrame(measure);
+    document.fonts.ready.then(measure);
+    more.onclick = () => {
+      const expanded = paragraph.classList.toggle('expanded');
+      more.setAttribute('aria-expanded', String(expanded));
+      more.textContent = expanded ? tr('Show less','Mostrar menos') : tr('Read more','Ler mais');
+    };
+  }
   const input = q('input');
   const results = q('.catalog-results'), review = q('.catalog-review'), status = q('[role=status]');
   let controller, saving = false;
@@ -95,7 +121,7 @@ export function mountCatalog(root, ui, meta) {
         ${url ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(url) + '">' : ''}
         <div>${rating(item) ? '<p class="quiet">' + esc(rating(item)) + '</p>' : ''}
         ${url ? '<label><input type="checkbox" class="use-cover" checked> ' + tr('Use this cover', 'Usar esta capa') + '</label>' : ''}
-        ${book ? '<a target="_blank" rel="noopener noreferrer" href="https://openlibrary.org' + esc(book.work) + '">Open Library ↗</a>' : ''}</div>
+        ${book ? '<a target="_blank" rel="noopener noreferrer" href="https://openlibrary.org' + esc(book.work) + '">Open Library</a>' : ''}</div>
       </div>
       <label>${tr('Choose a cover from this device', 'Escolher capa do aparelho')}<input type="file" accept="image/jpeg,image/png,image/webp"></label>
       ${Object.entries(labels).map(([k, label]) => `<label>${label}<div class="card"><input type="text" name="${k}" maxlength="300" value="${esc(item[k] || (k === 'author' ? meta.author : ''))}"></div></label>`).join('')}
@@ -140,6 +166,7 @@ export function mountCatalog(root, ui, meta) {
         }
         if (!current()) return;
         if (!ui.app.metas.includes(meta)) throw Error('Stale book');
+        ui.app.autoCatalog.cancel(meta.id);
         await saveCatalog({ ...meta, ...patch }, cover);
         Object.assign(meta, patch);
         ui.app.refreshMeta(meta);

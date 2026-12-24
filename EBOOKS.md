@@ -14,11 +14,13 @@ Designed for prose. Headings, paragraphs and common raster images are supported.
 
 ## Catalog details and filenames
 
-Choose **About this book → Find book details** (in Portuguese, **Buscar dados do livro**). Search Open Library by title, author or ISBN. Prefer the ISBN for a specific edition. Folio requests a description only for the selected work. Ratings belong to the work, and subjects are suggestions for the genre. Check the language, publisher and year before applying changes. **Edit manually** also works offline.
+Each new book triggers a background Open Library lookup by title and author. The title may come from the filename. Turn this off in Settings or the Add books menu before importing private documents. Offline requests resume when the browser reconnects. An exact match fills missing details and can add a jacket to a stamped book. Your files and reading positions stay unchanged. Open **About this book → Overview** to see the synopsis, rating and publication details when available.
+
+For an uncertain match choose **About this book → Find book details** (in Portuguese, **Buscar dados do livro**). Search Open Library by title, author or ISBN. Prefer the ISBN for a specific edition. Folio requests a description only for the selected work. Ratings belong to the work, and subjects are suggestions for the genre. Check the language, publisher and year before applying changes. **Edit manually** also works offline.
 
 Check **Use this cover** or choose a JPEG, PNG or WebP from your device up to 8 MB. Use the cover choices under the book tab to switch back to the original. **Rename in Folio and downloads** suggests an author and title, preserving the original extension. **Save original** or **Save PDF** downloads a copy under the chosen name. No embedded metadata or files outside the browser are modified. Catalog lookup applies to imported books and does not grant access to DRM-protected content.
 
-Full backups include the catalog record and custom jacket. Restoring into an existing library keeps local details for matching books. Reading progress sync is independent. Test with `python tests/catalog_smoke.py` while serving this directory on port 3000.
+Full backups include the catalog record and custom jacket. Restoring into an existing library keeps local details for matching books. Reading progress sync is independent. Test with `python tests/auto_catalog_smoke.py` and `python tests/catalog_smoke.py` while serving this directory on port 3000.
 
 ## Sticky notes
 

@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     expect(page.locator('.use-cover')).to_be_checked()
     assert page.evaluate('document.querySelector("#panel-body").scrollWidth<=document.querySelector("#panel-body").clientWidth+1')
     page.click('#catalog .apply')
-    expect(page.locator('#catalog > .quiet')).to_contain_text('4.5/5')
+    expect(page.locator('.book-score')).to_contain_text('4,5')
     assert page.evaluate("folio.metas[0].look.catalog && folio.metas[0].spread===5")
     with page.expect_download() as d:
         page.click('#d-original')

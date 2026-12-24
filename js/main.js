@@ -1,3 +1,4 @@
+import { AutoCatalog } from './auto-catalog.js';
 // Folio — app bootstrap: renderer, scene, lights, camera framing, input routing, library state.
 
 import * as THREE from 'three';
@@ -123,6 +124,7 @@ class App {
 
     this.initRenderer();
     this.initScene();
+    this.autoCatalog = new AutoCatalog(this);
     this.ui = new UI(this);
     this.shelf = new Shelf(this);
     this.reader = new Reader(this);
@@ -136,6 +138,7 @@ class App {
     this.resize();
     this.bindInput();
     await this.loadLibrary();
+    this.autoCatalog.restore();
     this.lighting.restore(); // the room light left on last time
     this.ui.syncLight(this.lighting);
     store.persist();
@@ -1022,6 +1025,7 @@ class App {
             order,
             sectionFor: (f) => g.sectionOf.get(f),
             onAdded: (m) => {
+              this.autoCatalog.add(m);
               this.metas.push(m);
               lastId = m.id;
               this.importTick(m.id);
@@ -1110,7 +1114,10 @@ class App {
     this.imports = (this.imports || Promise.resolve()).then(job).catch((err) => {
       console.error('import', err);
       this.ui.toast('Import failed: ' + (err.message || err), 6000);
-    }).finally(() => this.importing--);
+    }).finally(() => {
+      this.importing--;
+      this.autoCatalog.run();
+    });
     return this.imports;
   }
 
@@ -1132,6 +1139,7 @@ class App {
       (i, n, name, fraction) => this.ui.toast(name, 60000, (i + fraction) / n),
       { shelf: s ? s.id : null, shelfName: s ? s.name : null, order: this.sort === 'manual' ? Math.max(0, ...this.metas.map((m) => m.order || 0)) + 1024 : null },
     );
+    for (const m of res.added) this.autoCatalog.add(m);
     this.importDone({ added: res.added.length, skipped: res.skipped.length - res.attached,
       said: res.attached ? [`${res.attached} original attached`] : [], failed: res.failed }, 2200);
     if (res.added.length && !this.reader.isOpen) {

@@ -249,6 +249,8 @@ export class PanelUI {
          <section><div class="line"><span>Wears as you read</span><button type="button" class="switch" id="st-wear" role="switch" aria-checked="${app.livingWear}" aria-label="Books wear as you read them"></button></div></section>
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
+         <section><div class="line"><label for="st-catalog">${navigator.language.startsWith('pt') ? 'Buscar dados de novos livros' : 'Look up new books'}</label><button type="button" id="st-catalog" role="switch" class="switch" data-auto-catalog></button></div>
+           <p class="quiet">${navigator.language.startsWith('pt') ? 'Envia título e autor à Open Library após a importação.' : 'Sends the title and author to Open Library after import.'}</p></section>
          <section id="drive"></section>
          <section class="folio-info">
            <nav lang="en" aria-label="Folio in English">
@@ -266,6 +268,7 @@ export class PanelUI {
        <div data-pane="help">${HOW}</div>`,
     );
     this.tabs(body, tab);
+    app.autoCatalog.syncControls();
     mountDrive(body.querySelector('#drive'), app);
     this.mountPaperEditor(body.querySelector('#pe-lib'), app.libraryPaper, (st, final) => app.setLibraryPaper(st, { final }));
     const wear = body.querySelector('#st-wear');
@@ -368,18 +371,38 @@ export class PanelUI {
     const nums = new Numbers(meta);
     const { look } = meta;
     const cloths = CLOTHS.includes(look.cloth) ? CLOTHS : [look.cloth, ...CLOTHS];
-    const go = spread ? `Go on reading at page ${nums.name(page)}` : 'Open the book';
+    const tr = (en, br) => navigator.language.startsWith('pt') ? br : en;
+    const go = spread ? tr('Continue', 'Continuar') : tr('Read', 'Ler');
+    const progress = read({ ...meta, spread });
+    const c = meta.catalog || {};
+    const rating = Number(c.rating);
+    const stars = rating > 0 && rating <= 5 ? `<div class="book-score"><span>★</span> <b>${rating.toLocaleString(navigator.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</b> / 5
+        ${c.votes ? `<small>· ${esc(c.votes)} ${tr('ratings', 'avaliações')}</small>` : ''}</div>` : '';
+    const time = readingTime(meta.id);
+    const timeLabel = tr(time, time.replace(' sec', ' s').replace(' read', ' de leitura').replace(' days',' dias').replace(' day',' dia'));
 
     const body = this.openPanel(
       'details',
       '',
-      `<div class="this-book"><div id="d-cover"></div><div><h1>${esc(meta.title)}</h1>${meta.author ? `<p>${esc(meta.author)}</p>` : ''}</div></div>
-       <p class="quiet">${readingTime(meta.id)}</p>
-       ${meta.originalName ? '<button class="btn" id="d-original">Save original</button>' : meta.fingerprint?.startsWith('ebook-') ? '<p class="quiet">Add the original ebook again to keep a copy in your library.</p>' : '<button class="btn" id="d-original">Save PDF</button>'}
-       <div id="catalog"></div>
-       <div class="goon">${reading ? '' : `<button type="button" class="btn main" data-act="open" aria-label="${go}" title="${go}">${ICON.open}${spread ? nums.name(page) : ''}</button>`}<div class="meter"><i style="width:${read({ ...meta, spread })}%"></i></div><span class="quiet">${reading ? `${nums.name(page)} / ` : ''}${reading ? nums.name(meta.pages) : meta.pages}</span></div>
-       <div class="seg" role="tablist" style="margin-top:22px"${reading ? ' hidden' : ''}><button type="button" role="tab" data-tab="reading" aria-label="Contents and marks" title="Contents and marks">${ICON.index}</button><button type="button" role="tab" data-tab="book" aria-label="The book itself" title="The book itself">${ICON.book}</button></div>
+      `<div class="this-book"><div id="d-cover"></div><div class="book-identity">
+          <h1>${esc(meta.title)}</h1><p class="book-author" ${meta.author ? '' : 'hidden'}>${esc(meta.author)}</p>
+          ${stars}</div></div>
+       <div class="goon">
+         <div class="book-progress"><div><span>${progress}%</span><span>${spread ? nums.name(page) + ' / ' : ''}${meta.pages} ${tr('pages','páginas')}</span></div>
+         <div class="meter"><i style="width:${progress}%"></i></div></div>
+         ${reading ? '' : `<button type="button" class="btn main" data-act="open">${ICON.open}${go}</button>`}
+       </div>
+       <div class="seg book-tabs" role="tablist">
+         <button type="button" role="tab" data-tab="info">${tr('Overview','Detalhes')}</button>
+         ${reading ? '' : `<button type="button" role="tab" data-tab="reading">${tr('Contents','Sumário')}</button>`}
+         <button type="button" role="tab" data-tab="book">${tr('Customize','Ajustar')}</button>
+       </div>
+       <div data-pane="info">
+         <div id="catalog"></div>
+         <div class="book-download">${meta.originalName ? '<button class="btn" id="d-original">' + tr('Save original','Salvar original') + '</button>' : meta.fingerprint?.startsWith('ebook-') ? '<p class="quiet">Add the original ebook again to keep a copy in your library.</p>' : '<button class="btn" id="d-original">' + tr('Save PDF','Salvar PDF') + '</button>'}</div>
+       </div>
        <div data-pane="reading">
+         <p class="quiet" id="d-empty" hidden>${tr('No chapters, bookmarks or marks yet.', 'Sem capítulos, marcadores ou anotações.')}</p>
          <section id="d-flags"${flags.length ? '' : ' hidden'}><div class="chips">${flags.map((f) => `<button type="button" class="strip" data-page="${f.page}" aria-label="Bookmark, page ${esc(f.label)}">${esc(f.name || f.label)}</button>`).join('')}</div></section>
          <section id="d-marks" hidden></section>
          ${outline.length ? `<section><ul class="rows">${outline.map((o, i) => `<li><button type="button" class="d${Math.min(3, o.depth)}${i === here ? ' here' : ''}" data-page="${o.page || ''}"><span>${esc(o.title)}</span><span class="n">${o.page ? esc(nums.name(o.page)) : ''}</span></button></li>`).join('')}</ul></section>` : ''}
@@ -411,16 +434,15 @@ export class PanelUI {
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     });
-    mountCatalog(q('#catalog'), this, meta);
+    mountCatalog(q('#catalog'), this, meta, time.startsWith('0 sec') ? '' : timeLabel);
     const cover = q('#d-cover');
     const showCover = async () => {
-      const c = await coverPic(app, meta, meta.look, 116);
+      const c = await coverPic(app, meta, meta.look, 136);
       if (still()) cover.replaceChildren(c);
     };
     showCover();
     let made = false;
-    this.tabs(body, reading ? 'book' : this.detailsTab || 'reading', (t) => {
-      if (!reading) this.detailsTab = t;
+    this.tabs(body, 'info', (t) => {
       if (t === 'book' && !made) {
         made = true;
         this.bookLooks(meta, body, showCover);
@@ -447,6 +469,10 @@ export class PanelUI {
       if (!((t && t !== meta.title) || a !== (meta.author || ''))) return;
       if (t) meta.title = t;
       meta.author = a;
+      app.autoCatalog.cancel(meta.id);
+      q('.book-author').hidden = !a;
+      q('.book-author').textContent = a;
+      $('panel-name').textContent = meta.title;
       app.updateMeta(meta, { retexture: true });
       q('h1').textContent = meta.title;
       showCover();
@@ -487,6 +513,7 @@ export class PanelUI {
     if (!still()) return;
     const on = [...marks.keys()].filter((p) => marks.get(p).length).sort((a, b) => a - b);
     const box = q('#d-marks');
+    q('#d-empty').hidden = !!(on.length || flags.length || outline.length);
     box.hidden = !on.length;
     box.innerHTML = `<div class="chips"><span style="align-self:center;color:var(--text2)">${ICON.mark}</span>${on.slice(0, 300).map((p) => `<button type="button" data-page="${p}" aria-label="Your marks on page ${esc(nums.name(p))}">${esc(nums.name(p))}</button>`).join('')}</div>`;
   }

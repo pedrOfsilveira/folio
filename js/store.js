@@ -119,6 +119,26 @@ export function getFile(id) {
 }
 
 // Keep the PDF's first page intact. Catalog artwork never changes pagination.
+// Merge into the latest record so a delayed response cannot resurrect a
+// deleted book or overwrite annotations, progress or a manual correction.
+export function applyLookup(meta, patch, cover) {
+  return tx(['books', 'covers'], 'readwrite', async t => {
+    const books = t.objectStore('books');
+    const saved = await reqP(books.get(meta.id));
+    if (!saved || saved.catalog || saved.title !== meta.title || saved.author !== meta.author) return false;
+    if (patch.look && (saved.hasCatalogCover || saved.look.coverMode !== 'cloth')) {
+      delete patch.look;
+      delete patch.hasCatalogCover;
+    }
+    if (patch.look) {
+      patch.look = { ...saved.look, catalog: true };
+      t.objectStore('covers').put({ id: ['catalog', meta.id], blob: cover });
+    }
+    books.put({ ...saved, ...patch });
+    return true;
+  });
+}
+
 export function saveCatalog(meta, cover) {
   return tx(['books', 'covers'], 'readwrite', t => {
     t.objectStore('books').put(meta);
