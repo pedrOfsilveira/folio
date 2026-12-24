@@ -925,9 +925,9 @@ class App {
   }
 
   /** … and brought back: what is missing here is added, nothing is taken away. */
-  bringBack(file) {
+  bringBack(file, prepared = null) {
     return this.queueImport(1, async () => {
-      const back = await openBackup(file);
+      const back = prepared || await openBackup(file);
       if (!back) return this.ui.toast('That is not a Folio backup', 5000);
       this.saveNow();
       const res = await restoreBackup(back, this.metas, (i, n, title) => this.ui.toast(title, 60000, (i + 0.5) / n));

@@ -1694,3 +1694,13 @@ body[data-mode='reading'] #empty {
 #sticky-delete { color:#822921; }
 .sticky-summary { border-left:5px solid #edbf3a; padding-left:10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media (max-width: 390px) { body[data-mode='reading'] #bar .ib { min-width:11vw; } }
+
+/* Optional Google Drive backups */
+#drive :is(details, fieldset, output) { margin: 12px 0 0; padding: 0; border: 0; min-width: 0; }
+#drive :is(summary, a) { cursor: pointer; color: inherit; text-decoration: underline; }
+#drive :is(ol, label, output) { display: block; line-height: 1.45; font-size: 14px; }
+#drive ol { padding-left: 20px; }
+#drive :is(li, label, .btn) { margin: 8px 0; }
+#drive :is(code, output) { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#drive :is(select, input[type=text]) { background: var(--fill); width: 100%; border: 0; border-radius: 10px; padding: 10px; font-size: 16px; user-select: text; -webkit-user-select: text; }
+#drive option { background: Canvas; color: CanvasText; }

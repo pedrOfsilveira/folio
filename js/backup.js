@@ -9,15 +9,18 @@ import { unzip, zip } from './zip.js';
 const VERSION = 1;
 const NOT_KEPT = /^folio\.(hint\.|test)/;
 
-/** → a File. `step(i, n, title)` as it goes. */
-export async function makeBackup(metas, step = () => {}) {
+// The local archive and Drive snapshots share the same book and annotation format.
+export async function backupParts(metas, { requireAll = false } = {}) {
   const files = [];
   const books = [];
   const marks = {};
   const names = new Set();
   for (const m of metas) {
     const pdf = await store.getFile(m.id);
-    if (!pdf) continue;
+    if (!pdf) {
+      if (requireAll) throw new Error('Missing PDF for ' + m.title);
+      continue;
+    }
     const base = [m.author, m.title].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110) || m.id;
     let name = base;
     for (let k = 2; names.has(name.toLowerCase()); k++) name = `${base} (${k})`;
@@ -39,8 +42,13 @@ export async function makeBackup(metas, step = () => {}) {
     const k = localStorage.key(i);
     if (k.startsWith('folio.') && !NOT_KEPT.test(k)) settings[k] = localStorage.getItem(k);
   }
+  return { files, lib: { folio: VERSION, books, marks, shelves: loadShelves(), settings } };
+}
+
+export async function makeBackup(metas, step = () => {}) {
+  const { files, lib } = await backupParts(metas);
   const made = new Date();
-  const json = new Blob([JSON.stringify({ folio: VERSION, made: made.toISOString(), books, marks, shelves: loadShelves(), settings })], { type: 'application/json' });
+  const json = new Blob([JSON.stringify({ ...lib, made: made.toISOString() })], { type: 'application/json' });
   const out = await zip([{ name: 'library.json', blob: json }, ...files], (i) => step(i, files.length + 1, i ? files[i - 1].title : ''));
   const day = [made.getFullYear(), made.getMonth() + 1, made.getDate()].map((x) => String(x).padStart(2, '0')).join('-');
   return new File([out], `Folio ${day}.zip`, { type: 'application/zip' });

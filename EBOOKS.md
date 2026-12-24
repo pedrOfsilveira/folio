@@ -33,3 +33,7 @@ Based on proclus381/folio at 6c78697b0489fb5304d8665b91c0c5f430307aea. No root l
 The parser files and prebuilt compression modules in vendor/foliate come from johnfactotum/foliate-js at 78914aef4466eb960965702401634c2cb348e9b1. See the included Foliate, zip.js and fflate license notices.
 
 The bundled FB2 parser restricts cover loading to embedded images so imported books cannot request a remote cover.
+
+## Online backup
+
+See [Google Drive setup and restore instructions](GOOGLE_DRIVE.md).
