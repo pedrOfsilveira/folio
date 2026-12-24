@@ -12,6 +12,14 @@ Book details show estimated time spent reading and distinct days per book. The t
 
 Designed for prose. Headings, paragraphs and common raster images are supported. Publisher CSS, tables, complex layouts, embedded fonts and some illustrations may be lost. Characters outside the PDF font are drawn using browser fonts and may be unsearchable. Chapter links reconstructed from a table of contents go to the start of the corresponding section.
 
+## Catalog details and filenames
+
+Choose **About this book → Find book details** (in Portuguese, **Buscar dados do livro**). Search Open Library by title, author or ISBN. Prefer the ISBN for a specific edition. Folio requests a description only for the selected work. Ratings belong to the work, and subjects are suggestions for the genre. Check the language, publisher and year before applying changes. **Edit manually** also works offline.
+
+Check **Use this cover** or choose a JPEG, PNG or WebP from your device up to 8 MB. Use the cover choices under the book tab to switch back to the original. **Rename in Folio and downloads** suggests an author and title, preserving the original extension. **Save original** or **Save PDF** downloads a copy under the chosen name. No embedded metadata or files outside the browser are modified. Catalog lookup applies to imported books and does not grant access to DRM-protected content.
+
+Full backups include the catalog record and custom jacket. Restoring into an existing library keeps local details for matching books. Reading progress sync is independent. Test with `python tests/catalog_smoke.py` while serving this directory on port 3000.
+
 ## Sticky notes
 
 Select the yellow folded corner icon in the top bar, then tap a page. Type or draw, choose a color and save. Drag a note to move it on its page. With the pen and eraser put away, tap a note to edit, fold, unfold or delete it. Long notes show a preview. Open **Your notes** to find them by page. Folio backups include sticky notes. PDF exports and original ebook downloads do not.

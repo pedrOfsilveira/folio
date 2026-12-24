@@ -1,3 +1,4 @@
+import { mountCatalog } from './ui-catalog.js';
 import { mountDrive } from './drive-ui.js';
 // The panel: every book, one book, one of your shelves, the settings. What a book is made of is shown as swatches of the
 // real thing and as this very book's covers and spines.
@@ -110,7 +111,7 @@ export class PanelUI {
     if (find) {
       find.addEventListener('input', () => {
         const words = fold(find.value).f.split(' ').filter(Boolean);
-        const its = new Map(metas.map((m) => [m.id, fold(`${m.title} ${m.author || ''}`).f]));
+        const its = new Map(metas.map((m) => [m.id, fold(`${m.title} ${m.author || ''} ${m.catalog?.genre || ''} ${m.catalog?.isbn || ''} ${m.catalog?.publisher || ''}`).f]));
         let n = 0;
         for (const b of list.querySelectorAll('[data-id]')) {
           const hit = words.every((w) => its.get(b.dataset.id).includes(w));
@@ -374,7 +375,8 @@ export class PanelUI {
       '',
       `<div class="this-book"><div id="d-cover"></div><div><h1>${esc(meta.title)}</h1>${meta.author ? `<p>${esc(meta.author)}</p>` : ''}</div></div>
        <p class="quiet">${readingTime(meta.id)}</p>
-       ${meta.originalName ? '<button class="btn" id="d-original">Save original</button>' : meta.fingerprint?.startsWith('ebook-') ? '<p class="quiet">Add the original ebook again to keep a copy in your library.</p>' : ''}
+       ${meta.originalName ? '<button class="btn" id="d-original">Save original</button>' : meta.fingerprint?.startsWith('ebook-') ? '<p class="quiet">Add the original ebook again to keep a copy in your library.</p>' : '<button class="btn" id="d-original">Save PDF</button>'}
+       <div id="catalog"></div>
        <div class="goon">${reading ? '' : `<button type="button" class="btn main" data-act="open" aria-label="${go}" title="${go}">${ICON.open}${spread ? nums.name(page) : ''}</button>`}<div class="meter"><i style="width:${read({ ...meta, spread })}%"></i></div><span class="quiet">${reading ? `${nums.name(page)} / ` : ''}${reading ? nums.name(meta.pages) : meta.pages}</span></div>
        <div class="seg" role="tablist" style="margin-top:22px"${reading ? ' hidden' : ''}><button type="button" role="tab" data-tab="reading" aria-label="Contents and marks" title="Contents and marks">${ICON.index}</button><button type="button" role="tab" data-tab="book" aria-label="The book itself" title="The book itself">${ICON.book}</button></div>
        <div data-pane="reading">
@@ -401,14 +403,15 @@ export class PanelUI {
     const q = (sel) => body.querySelector(sel);
     const still = () => this.panelMode === 'details' && body.contains(cover);
     q('#d-original')?.addEventListener('click', async () => {
-      const source = await store.getOriginal(meta.id);
+      const source = await (meta.originalName ? store.getOriginal(meta.id) : store.getFile(meta.id));
       if (!source) return this.toast('Original unavailable');
       const link = document.createElement('a');
-      link.download = meta.originalName;
+      link.download = meta.originalName || meta.fileName;
       link.href = URL.createObjectURL(source);
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
     });
+    mountCatalog(q('#catalog'), this, meta);
     const cover = q('#d-cover');
     const showCover = async () => {
       const c = await coverPic(app, meta, meta.look, 116);
@@ -499,7 +502,8 @@ export class PanelUI {
       const t = ++turn;
       const { look } = meta;
       const pics = [];
-      for (const [mode, name] of [['image', "The PDF's first page"], ['cloth', 'Stamped']]) pics.push([`data-cover="${mode}"`, name, look.coverMode === mode, await coverPic(app, meta, { ...look, coverMode: mode }, 104)]);
+      for (const [mode, name] of [['image', "The PDF's first page"], ['cloth', 'Stamped']]) pics.push([`data-cover="${mode}"`, name, !look.catalog && look.coverMode === mode, await coverPic(app, meta, { ...look, catalog: false, coverMode: mode }, 104)]);
+      if (meta.hasCatalogCover) pics.push(['data-cover="catalog"', 'Custom cover', !!look.catalog, await coverPic(app, meta, { ...look, catalog: true }, 104)]);
       for (const s of SPINES) pics.push([`data-spine="${s.key}"`, s.label, look.spineStyle === s.key, await spinePic(app, meta, { ...look, spineStyle: s.key }, 104)]);
       if (t !== turn || this.panelMode !== 'details' || !document.contains(box)) return;
       box.replaceChildren(
@@ -509,7 +513,7 @@ export class PanelUI {
           const k = b.firstChild;
           nameIt(k, name);
           k.appendChild(pic);
-          if (i !== 2) return [k];
+          if (i !== pics.length - SPINES.length) return [k];
           const gap = document.createElement('span');
           gap.className = 'gap';
           return [gap, k];
@@ -524,7 +528,9 @@ export class PanelUI {
     };
     box.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (b) change(b.dataset.cover ? { coverMode: b.dataset.cover } : { spineStyle: b.dataset.spine });
+      if (!b) return;
+      if (b.dataset.cover === 'catalog') change({ catalog: true });
+      else change(b.dataset.cover ? { coverMode: b.dataset.cover, catalog: false } : { spineStyle: b.dataset.spine });
     });
     q('.cloths').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cloth]');

@@ -114,8 +114,8 @@ const dimsOf = (app, meta) => bookDims(meta.pages, meta.aspect, app.paperFor(met
 /** A book's front cover as `look` binds it. */
 export async function coverPic(app, meta, look, h) {
   const d = dimsOf(app, meta);
-  if (look.coverMode === 'image') {
-    const blob = await store.getCover(meta.id).catch(() => null);
+  if (look.catalog || look.coverMode === 'image') {
+    const blob = await store.getCover(look.catalog ? ['catalog', meta.id] : meta.id).catch(() => null);
     const im = blob && (await createImageBitmap(blob).catch(() => null));
     if (im) {
       const c = blank(h, d.Wc / d.Hc);

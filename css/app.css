@@ -1710,3 +1710,22 @@ body[data-mode='reading'] #empty {
 .folio-info a, .drive-info a { color:inherit; text-underline-offset:3px; font-size:14px; }
 .folio-info a { display:flex; align-items:center; min-height:42px; }
 .drive-info p { font-size:14px; line-height:1.5; margin:12px 0; }
+
+/* Book details and catalog search */
+#catalog { margin:12px 0; font-size:14px; overflow-wrap:anywhere; }
+#catalog summary { cursor:pointer; padding:9px 0; font-weight:600; }
+#catalog .line { gap:10px; align-items:center; }
+#catalog form .card { flex:1; min-width:0; }
+#catalog :is(input[type=text], input[type=search], textarea) { font-size:16px; }
+#catalog :is(a,textarea) { color:inherit; }
+#catalog textarea { display:block; padding:12px; font-family:inherit; width:100%; background:var(--fill); border:none; border-radius:14px; user-select:text; -webkit-user-select:text; resize:vertical; }
+#catalog label { display:block; margin:10px 0; line-height:1.6; }
+#catalog img { width:58px; max-height:96px; object-fit:contain; border-radius:3px; flex:none; }
+#catalog .synopsis { white-space:pre-line; line-height:1.55; }
+.catalog-results button { display:flex; width:100%; align-items:center; gap:14px; text-align:left; padding:12px 4px; border-bottom:1px solid var(--fill2); }
+.catalog-results small { display:block; color:var(--text2); font-size:13px; margin-top:4px; }
+.catalog-editor .manual { margin:10px 0; }
+.catalog-editor:has(.catalog-review:not([hidden])) .manual { display:none; }
+.catalog-review { padding-bottom:14px; }
+.covers:has([data-cover=catalog]) { flex-wrap:wrap; }
+#catalog input[type=file] { display:block; max-width:100%; margin-top:5px; }

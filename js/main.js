@@ -795,6 +795,10 @@ class App {
 
   async updateMeta(meta, { retexture = false } = {}) {
     await store.putBook(meta);
+    this.refreshMeta(meta, retexture);
+  }
+
+  refreshMeta(meta, retexture = true) {
     if (retexture) {
       this.shelf.refreshEntry(meta);
       this.titles.set(this.shelf.entries.map((e) => e.meta));

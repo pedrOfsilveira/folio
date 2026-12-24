@@ -1,3 +1,4 @@
+import { savedPage } from './progress.js';
 // The open book: how it opens and closes, its frame-by-frame life, flags, paper, tools and the bar. Turning leaves,
 // gestures, the fit on screen and the pages' images are in modules of their own, joined on at the end.
 import * as THREE from 'three';
@@ -244,6 +245,7 @@ export class Reader {
     this.meta.openedAt = Date.now();
     store.putBook(this.meta).catch(() => {});
     app.ui.setReading(true, this);
+    app.progress?.open(this.meta);
     this.updateBar();
     app.invalidate();
   }
@@ -264,6 +266,7 @@ export class Reader {
     }
     clearTimeout(this._saveT);
     this.saveSpread(); // (as long as it is known where you were)
+    this.app.progress?.close(this.meta);
     if (this.follow) this.followEnd();
     this.ink && this.ink.cancel();
     this.closeText();
@@ -885,6 +888,8 @@ export class Reader {
     if (!this.meta || !this.active) return;
     // your place is where you were reading: a look elsewhere doesn't move it
     const at = this.finger || this;
+    const previous = savedPage(this.meta);
+    const moved = this.meta.spread !== at.s || (this.solo && this.meta.side !== at.side);
     this.meta.spread = at.s;
     if (this.solo) this.meta.side = at.side;
     else delete this.meta.side;
@@ -895,6 +900,23 @@ export class Reader {
     else delete this.meta.near;
     this.meta.openedAt = Date.now();
     store.putBook(this.meta).catch(() => {});
+    if (moved && previous !== savedPage(this.meta)) this.app.progress?.changed(this.meta);
+  }
+
+  // A confirmed synced page becomes the saved place, unlike a temporary
+  // jump to a bookmark. Persist it now, before the animation finishes.
+  resumePage(page) {
+    page = clamp(page, firstInside(this.d.from), this.d.pages);
+    const spread = this.spreadWith(page), side = this.sideWith(page);
+    this.jumpLanded = null;
+    this.meta.spread = spread;
+    if (this.solo) this.meta.side = side;
+    else delete this.meta.side;
+    delete this.meta.near;
+    this.meta.openedAt = Date.now();
+    store.putBook(this.meta).catch(() => {});
+    if (spread === this.s) this.look(side, 1, true);
+    else this.goToSpread(spread, side);
   }
 
 

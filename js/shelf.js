@@ -476,9 +476,9 @@ export class Shelf {
     };
     // a typeset cover is stamped into the binding; a PDF's own cover is printed on it
     const typeset = () => finish(coverArt(e.meta, e.look, e.d.Wc, e.d.Hc, this.app.maxAniso));
-    if (e.look.coverMode === 'image') {
+    if (e.look.catalog || e.look.coverMode === 'image') {
       store
-        .getCover(e.meta.id)
+        .getCover(e.look.catalog ? ['catalog', e.meta.id] : e.meta.id)
         .then((blob) => (blob ? createImageBitmap(blob) : null))
         .then((img) => {
           if (img) {

@@ -32,6 +32,11 @@ export async function backupParts(metas, { requireAll = false } = {}) {
       if (!source) throw new Error('Missing original for ' + m.title);
       files.push({ name: `originals/${m.id}`, blob: source, title: m.title });
     }
+    if (m.hasCatalogCover) {
+      const jacket = await store.getCover(['catalog', m.id]);
+      if (jacket) files.push({ name: `catalog/${m.id}.jpg`, blob: jacket, title: m.title });
+      else if (requireAll) throw Error('Missing catalog cover for ' + m.title);
+    }
     if (cover) files.push({ name: `covers/${m.id}.jpg`, blob: cover, title: m.title });
     books.push({ ...m, file: `PDFs/${name}.pdf` });
     const its = await store.getMarks(m.id);
@@ -114,8 +119,13 @@ export async function restoreBackup({ parts, lib }, metas, step = () => {}) {
     if (ids.has(meta.id)) meta.id = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
     ids.add(meta.id);
     const cover = parts.get(`covers/${was.id}.jpg`);
+    const jacket = parts.get(`catalog/${was.id}.jpg`);
+    if (!jacket && meta.hasCatalogCover) {
+      delete meta.hasCatalogCover;
+      delete meta.look.catalog;
+    }
     // (copies: slices of the chosen file would be gone with it)
-    await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), original);
+    await store.addBook(meta, new Blob([await pdf.arrayBuffer()], { type: 'application/pdf' }), cover && new Blob([await cover.arrayBuffer()], { type: 'image/jpeg' }), original, jacket && new Blob([await jacket.arrayBuffer()], { type: 'image/jpeg' }));
     for (const [page, strokes] of marks) await store.putMarks(meta.id, page, strokes);
     if (meta.fingerprint) here.set(meta.fingerprint, meta);
     res.added.push(meta);

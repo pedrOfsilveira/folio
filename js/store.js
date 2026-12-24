@@ -104,17 +104,26 @@ export async function attachOriginal(book, file) {
   book.originalName = file.name;
 }
 
-export async function addBook(book, fileBlob, coverBlob, original) {
+export async function addBook(book, fileBlob, coverBlob, original, catalogCover) {
   return tx(['books', 'files', 'covers'], 'readwrite', (t) => {
     t.objectStore('books').put(book);
     t.objectStore('files').put({ id: book.id, blob: fileBlob });
     if (original) t.objectStore('files').put({ id: ['original', book.id], blob: original });
+    if (catalogCover) t.objectStore('covers').put({ id: ['catalog', book.id], blob: catalogCover });
     if (coverBlob) t.objectStore('covers').put({ id: book.id, blob: coverBlob });
   });
 }
 
 export function getFile(id) {
   return tx(['files'], 'readonly', (t) => reqP(t.objectStore('files').get(id))).then((r) => r && r.blob);
+}
+
+// Keep the PDF's first page intact. Catalog artwork never changes pagination.
+export function saveCatalog(meta, cover) {
+  return tx(['books', 'covers'], 'readwrite', t => {
+    t.objectStore('books').put(meta);
+    if (cover) t.objectStore('covers').put({ id: ['catalog', meta.id], blob: cover });
+  });
 }
 
 export function getCover(id) {
@@ -132,11 +141,14 @@ export async function deleteBook(id) {
     t.objectStore('files').delete(id);
     t.objectStore('files').delete(['original', id]);
     t.objectStore('covers').delete(id);
+    t.objectStore('covers').delete(['catalog', id]);
     const m = t.objectStore('marks');
     for (const k of keys) m.delete(k);
   }).then(() => {
     localStorage.removeItem('folio.time.' + id);
     localStorage.removeItem('folio.place.' + id);
+    localStorage.removeItem('folio-position:' + id);
+    localStorage.removeItem('folio-position:' + id + ':writer');
   });
 }
 

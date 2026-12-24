@@ -1,3 +1,4 @@
+import { ProgressSync } from './progress.js';
 import { Drive } from './drive.js';
 
 // Optional shared web client ID for this deployment. Never put a client secret here.
@@ -10,6 +11,18 @@ if (!clientId) {
 }
 let drive, timer, expiry, panel, app, busy = false, ready = false;
 let message = '', snapshots = [];
+let syncMessage = '';
+
+function syncStatus(text) {
+  syncMessage = text;
+  if (panel?.isConnected) panel.querySelector('#sync-state').textContent = text;
+}
+
+function stopSync() {
+  app?.progress?.stop();
+  if (app) app.progress = null;
+  syncStatus('');
+}
 
 function status(text) {
   message = text;
@@ -23,6 +36,9 @@ function render() {
   q('#drive-connect').hidden = !!drive || !clientId;
   q('#drive-actions').hidden = !drive;
   q('#drive-disconnect').hidden = !drive;
+  q('#sync-controls').hidden = !drive;
+  q('#drive-sync').checked = !!app.progress;
+  syncStatus(syncMessage);
   q('#drive-auto').checked = !!timer;
   q('#drive-actions').disabled = busy;
   q('#drive-connect').disabled = busy;
@@ -41,6 +57,7 @@ function render() {
 }
 
 function stop(text) {
+  stopSync();
   clearInterval(timer);
   clearTimeout(expiry);
   timer = null;
@@ -168,6 +185,10 @@ export function mountDrive(root, application) {
       <button class="btn" id="drive-save-id">Save client ID</button>
     </details>
     <button class="btn" id="drive-connect" hidden>Connect Google Drive</button>
+    <fieldset id="sync-controls" hidden>
+      <label><input type="checkbox" id="drive-sync"> Sync reading progress this session</label>
+      <p class="quiet" role="status" id="sync-state"></p>
+    </fieldset>
     <fieldset id="drive-actions" hidden>
       <button class="btn main" id="drive-backup">Back up now</button>
       <label><input type="checkbox" id="drive-auto"> Back up every 15 minutes this session</label>
@@ -193,6 +214,12 @@ export function mountDrive(root, application) {
   };
   q('#drive-connect').onclick = connect;
   q('#drive-disconnect').onclick = () => stop('Disconnected. Your backups remain in Drive.');
+  q('#drive-sync').onchange = event => {
+    stopSync();
+    if (event.target.checked && drive) {
+      app.progress = new ProgressSync(app, drive, syncStatus, () => stop('Session expired. Reconnect to continue.'));
+    }
+  };
   q('#drive-backup').onclick = backup;
   q('#drive-refresh').onclick = () => run(async current => {
     await refresh(current);

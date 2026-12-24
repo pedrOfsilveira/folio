@@ -25,7 +25,7 @@ export class Drive {
 
   async request(path, options = {}) {
     const res = await fetch(api + path, {
-      ...options, redirect: 'error', cache: 'no-store', signal: this.abort.signal,
+      ...options, redirect: 'error', cache: 'no-store', signal: options.signal || this.abort.signal,
       headers: { Authorization: 'Bearer ' + this.token, ...options.headers },
     });
     if (res.ok) return res;
@@ -51,6 +51,46 @@ export class Drive {
       pageToken = data.nextPageToken;
     } while (pageToken);
     return files;
+  }
+
+  // Metadata-only records in a separate namespace, never part of the
+  // snapshot/chunk listing. Matching requires the same file and pagination.
+  async positionName(meta) {
+    return 'folio-place-v1-' + await digest(new Blob([meta.fingerprint + ':' + meta.pages]));
+  }
+
+  async positions(meta, signal) {
+    const name = await this.positionName(meta);
+    const params = new URLSearchParams({
+      spaces: folder, q: "trashed = false and name = '" + name + "'",
+      fields: 'nextPageToken,files(id,appProperties)', pageSize: '1000',
+    });
+    const records = [];
+    let next;
+    do {
+      if (next) params.set('pageToken', next);
+      const res = await this.request('/drive/v3/files?' + params, { signal });
+      const data = await res.json();
+      for (const { id, appProperties: props } of data.files) {
+        const page = Number(props?.page), time = Number(props?.time);
+        if (!id || !props?.writer || !Number.isInteger(page) || page < 1 || page > meta.pages ||
+            !Number.isSafeInteger(time) || time <= 0 || time > Date.now() + 300000) continue;
+        records.push({ id, writer: props.writer, page, time });
+      }
+      next = data.nextPageToken;
+    } while (next);
+    return records.sort((a, b) => b.time - a.time || b.writer.localeCompare(a.writer));
+  }
+
+  async writePosition(meta, id, position, signal) {
+    const body = { appProperties: {
+      writer: position.writer, page: String(position.page), time: String(position.time),
+    } };
+    if (!id) Object.assign(body, { name: await this.positionName(meta), parents: [folder] });
+    await this.request('/drive/v3/files' + (id ? '/' + encodeURIComponent(id) : '') + '?fields=id', {
+      method: id ? 'PATCH' : 'POST', signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
   }
 
   async snapshots() {
