@@ -1704,3 +1704,9 @@ body[data-mode='reading'] #empty {
 #drive :is(code, output) { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 #drive :is(select, input[type=text]) { background: var(--fill); width: 100%; border: 0; border-radius: 10px; padding: 10px; font-size: 16px; user-select: text; -webkit-user-select: text; }
 #drive option { background: Canvas; color: CanvasText; }
+
+/* Bilingual information links in Settings */
+.folio-info { display:grid; grid-template-columns:repeat(auto-fit,minmax(142px,1fr)); gap:14px; }
+.folio-info a, .drive-info a { color:inherit; text-underline-offset:3px; font-size:14px; }
+.folio-info a { display:flex; align-items:center; min-height:42px; }
+.drive-info p { font-size:14px; line-height:1.5; margin:12px 0; }

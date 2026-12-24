@@ -1,7 +1,7 @@
 import { Drive } from './drive.js';
 
 // Optional shared web client ID for this deployment. Never put a client secret here.
-const deploymentId = '';
+const deploymentId = '489914370256-mb68mlvg9cg1a40d3sg61n75fnnio8ng.apps.googleusercontent.com';
 const setting = 'drive-client-id:' + new URL('../', import.meta.url).pathname;
 const scope = 'https://www.googleapis.com/auth/drive.appdata';
 let clientId = deploymentId;
@@ -152,7 +152,10 @@ export function mountDrive(root, application) {
   panel = root;
   root.innerHTML = `
     <div class="line"><span>Google Drive</span><button class="btn" id="drive-disconnect" hidden>Disconnect</button></div>
-    <p class="quiet">Private backups of books, originals, notes and settings in your Google account. Your library stays on this device.</p>
+    <div class="drive-info">
+      <p lang="en">Optional backups include books, notes, progress and settings. Folio can only access its own Google Drive folder. <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a></p>
+      <p lang="pt-BR">O backup opcional inclui livros, notas, progresso e configurações. O Folio só acessa sua própria pasta no Google Drive. <a href="privacy-pt-br.html" target="_blank" rel="noopener">Política de privacidade</a></p>
+    </div>
     <details>
       <summary>Set up Google Drive</summary>
       <ol>

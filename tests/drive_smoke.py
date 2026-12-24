@@ -9,12 +9,15 @@ with sync_playwright() as pw:
     page.route("https://accounts.google.com/gsi/client", lambda r: r.fulfill(
         content_type="application/javascript", body="""window.google = {accounts:{oauth2:{
         initTokenClient: opts => ({requestAccessToken() {
+          window.requestedClient = opts.client_id;
           if (opts.scope !== 'https://www.googleapis.com/auth/drive.appdata') throw Error('Wrong scope');
           opts.callback({access_token:'fake-access', expires_in:3600});
         }}), hasGrantedAllScopes: () => true
     }}}"""))
     page.goto('http://127.0.0.1:3000/')
     page.evaluate("""async () => {
+        // A device's older saved setting must not override the shared ID.
+        localStorage.setItem('drive-client-id:/', '123-old.apps.googleusercontent.com');
         const {mountDrive} = await import('/js/drive-ui.js');
         const store = await import('/js/store.js');
         const {restoreBackup} = await import('/js/backup.js');
@@ -54,11 +57,11 @@ with sync_playwright() as pw:
     }""")
     page.set_default_timeout(6000)
     status = page.locator('#drive output')
-    page.fill('#drive-id', '123-test.apps.googleusercontent.com')
-    page.click('#drive-save-id')
+    expect(page.locator('#drive details')).to_be_hidden()
     expect(page.locator('#drive-connect')).to_have_text('Connect Google Drive')
     page.click('#drive-connect')
     expect(status).to_have_text('Connected for this session.')
+    assert page.evaluate('window.requestedClient') == '489914370256-mb68mlvg9cg1a40d3sg61n75fnnio8ng.apps.googleusercontent.com'
     page.click('#drive-backup')
     expect(status).to_have_text('Backup saved to Google Drive.')
     assert page.evaluate("files.length") == 5

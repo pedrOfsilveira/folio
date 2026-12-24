@@ -249,6 +249,18 @@ export class PanelUI {
          <section><h3>New books</h3><div class="kinds" id="st-bind" role="radiogroup" aria-label="Binding for new books">${this.kinds(defaultBinding(), '#6b2238')}</div></section>
          <section><div class="line"><span>Storage</span><span class="quiet" id="st-storage"></span></div><div class="meter"><i id="st-bar"></i></div><div class="line" style="margin-top:6px"><span>Backup</span><span style="display:flex"><button type="button" class="ib" id="st-save" aria-label="Save everything in one file" title="Save everything in one file"${app.metas.length ? '' : ' disabled'}>${ICON.keep}</button><button type="button" class="ib" id="st-back" aria-label="Bring a backup back" title="Bring a backup back">${ICON.bring}</button></span></div><p class="quiet" id="st-keep" hidden>Add Folio to the Home Screen to keep your books safe.</p></section>
          <section id="drive"></section>
+         <section class="folio-info">
+           <nav lang="en" aria-label="Folio in English">
+             <h3>English</h3>
+             <a href="privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+             <a href="terms.html" target="_blank" rel="noopener">Terms of service</a>
+           </nav>
+           <nav lang="pt-BR" aria-label="Folio em português do Brasil">
+             <h3>Português (BR)</h3>
+             <a href="privacy-pt-br.html" target="_blank" rel="noopener">Política de privacidade</a>
+             <a href="terms-pt-br.html" target="_blank" rel="noopener">Termos de uso</a>
+           </nav>
+         </section>
        </div>
        <div data-pane="help">${HOW}</div>`,
     );
